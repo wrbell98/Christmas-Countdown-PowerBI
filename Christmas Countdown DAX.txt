@@ -1,0 +1,212 @@
+Selected Mode = SELECTEDVALUE ( 'Mode'[Mode], "Real time" )
+
+
+Preview Day Selected = SELECTEDVALUE ( 'Preview Day'[Preview Day], 1 )
+
+
+Real Time Day =
+VAR _Today     = TODAY ()
+VAR _Start     = DATE ( 2026, 12, 1 )
+VAR _Christmas = DATE ( 2026, 12, 25 )
+RETURN
+    SWITCH (
+        TRUE (),
+        _Today < _Start, 0,
+        _Today > _Christmas, 25,
+        DAY ( _Today )
+    )
+
+
+Active Day =
+IF ( [Selected Mode] = "Preview", [Preview Day Selected], [Real Time Day] )
+
+
+Active Date =
+IF ( [Selected Mode] = "Preview", DATE ( 2026, 12, [Active Day] ), TODAY () )
+
+
+Days Until Christmas =
+VAR _Christmas = DATE ( 2026, 12, 25 )
+VAR _Days      = DATEDIFF ( [Active Date], _Christmas, DAY )
+RETURN
+    MAX ( _Days, 0 )
+
+
+Countdown Label =
+SWITCH (
+    [Days Until Christmas],
+    0, "Merry Christmas!",
+    1, "day until Christmas",
+    "days until Christmas"
+)
+
+
+Date Label =
+FORMAT ( [Active Date], "dddd d mmmm yyyy" ) & "  ·  " & [Selected Mode]
+
+
+Day Picker Title =
+IF ( [Selected Mode] = "Preview", "Pick a day in December", "Switch to Preview to pick a day" )
+
+
+Day Picker Title Colour =
+IF ( [Selected Mode] = "Preview", "#F5F7FA", "#6B7A88" )
+
+
+Tree SVG =
+VAR _Day    = [Active Day]
+VAR _AllLit = _Day >= 25
+VAR _Defs =
+    "<defs>"
+        & "<linearGradient id='sky' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='0' y2='462'>"
+        & "<stop offset='0' stop-color='rgb(11,20,38)'/>"
+        & "<stop offset='1' stop-color='rgb(26,48,88)'/></linearGradient>"
+        & "<linearGradient id='pine' x1='0' y1='0' x2='1' y2='1'>"
+        & "<stop offset='0' stop-color='rgb(40,126,86)'/>"
+        & "<stop offset='1' stop-color='rgb(16,72,50)'/></linearGradient>"
+        & "<radialGradient id='shine' cx='0.35' cy='0.3' r='0.75'>"
+        & "<stop offset='0' stop-color='white' stop-opacity='0.8'/>"
+        & "<stop offset='0.35' stop-color='white' stop-opacity='0.12'/>"
+        & "<stop offset='1' stop-color='black' stop-opacity='0.3'/></radialGradient>"
+    & "</defs>"
+VAR _Sky = "<rect x='-2000' y='-2000' width='4400' height='2462' fill='url(#sky)'/>"
+VAR _Snow =
+    CONCATENATEX (
+        GENERATESERIES ( 1, 45, 1 ),
+        VAR _n = [Value]
+        RETURN
+            "<circle cx='" & MOD ( _n * _n * 37 + _n * 113, 400 )
+                & "' cy='" & MOD ( _n * _n * 17 + _n * 59, 450 )
+                & "' r='" & SWITCH ( MOD ( _n, 3 ), 0, "0.8", 1, "1.3", "1.8" )
+                & "' fill='white' opacity='"
+                & SWITCH ( MOD ( _n, 4 ), 0, "0.3", 1, "0.45", 2, "0.6", "0.75" )
+                & "'/>",
+        ""
+    )
+VAR _Sparkles =
+    CONCATENATEX (
+        GENERATESERIES ( 1, 11, 1 ),
+        VAR _n = [Value]
+        VAR _x = SWITCH ( _n, 1, 40, 2, 355, 3, 150, 4, 30, 5, 372, 6, 52, 7, 350, 8, 20, 9, 385, 10, 120, 285 )
+        VAR _y = SWITCH ( _n, 1, 50, 2, 70, 3, 28, 4, 150, 5, 170, 6, 250, 7, 280, 8, 350, 9, 360, 10, 100, 110 )
+        VAR _k = SWITCH ( MOD ( _n, 3 ), 0, "0.6", 1, "0.9", "1.2" )
+        VAR _dur = SWITCH ( MOD ( _n, 3 ), 0, "2.4s", 1, "3.1s", "3.8s" )
+        RETURN
+            "<path d='M0,-10 L2.5,-2.5 L10,0 L2.5,2.5 L0,10 L-2.5,2.5 L-10,0 L-2.5,-2.5 Z' "
+                & "transform='translate(" & _x & "," & _y & ") scale(" & _k & ")' "
+                & "fill='rgb(255,244,214)' opacity='0.8'>"
+                & "<animate attributeName='opacity' values='0.15;1;0.15' dur='" & _dur
+                & "' begin='" & MOD ( _n, 4 ) & "s' repeatCount='indefinite'/></path>",
+        ""
+    )
+VAR _Ground =
+    "<path d='M-2000,462 L0,462 Q200,440 400,462 L2400,462 L2400,2500 L-2000,2500 Z' fill='rgb(233,238,245)'/>"
+VAR _Trunk  = "<rect x='180' y='428' width='40' height='36' rx='4' fill='rgb(107,74,46)'/>"
+VAR _Tree =
+    "<path d='M200,200 L40,432 Q200,456 360,432 Z' fill='url(#pine)'/>"
+        & "<path d='M40,432 Q200,456 360,432 L350,420 Q200,444 50,420 Z' fill='black' opacity='0.2'/>"
+        & "<path d='M200,120 L70,305 Q200,328 330,305 Z' fill='url(#pine)'/>"
+        & "<path d='M70,305 Q200,328 330,305 L321,293 Q200,316 79,293 Z' fill='black' opacity='0.2'/>"
+        & "<path d='M200,58 L108,200 Q200,220 292,200 Z' fill='url(#pine)'/>"
+        & "<path d='M108,200 Q200,220 292,200 L283,188 Q200,208 117,188 Z' fill='black' opacity='0.2'/>"
+VAR _Lights =
+    CONCATENATEX (
+        GENERATESERIES ( 0, 14, 1 ),
+        VAR _t = [Value] / 14
+        VAR _x = (1-_t)^2 * 122 + 2*(1-_t)*_t * 200 + _t^2 * 278
+        VAR _y = (1-_t)^2 * 182 + 2*(1-_t)*_t * 226 + _t^2 * 182
+        VAR _c = SWITCH ( MOD ( MIN ( [Value], 14 - [Value] ), 3 ),
+                    0, "rgb(255,236,170)", 1, "rgb(255,138,128)", "rgb(144,202,249)" )
+        RETURN "<circle cx='" & FORMAT ( _x, "0.0", "en-US" ) & "' cy='" & FORMAT ( _y, "0.0", "en-US" ) & "' r='3' fill='" & _c & "'/>",
+        "" )
+    &
+    CONCATENATEX (
+        GENERATESERIES ( 0, 19, 1 ),
+        VAR _t = [Value] / 19
+        VAR _x = (1-_t)^2 * 92 + 2*(1-_t)*_t * 200 + _t^2 * 308
+        VAR _y = (1-_t)^2 * 290 + 2*(1-_t)*_t * 338 + _t^2 * 290
+        VAR _c = SWITCH ( MOD ( MIN ( [Value], 19 - [Value] ), 3 ),
+                    0, "rgb(255,236,170)", 1, "rgb(255,138,128)", "rgb(144,202,249)" )
+        RETURN "<circle cx='" & FORMAT ( _x, "0.0", "en-US" ) & "' cy='" & FORMAT ( _y, "0.0", "en-US" ) & "' r='3' fill='" & _c & "'/>",
+        "" )
+    &
+    CONCATENATEX (
+        GENERATESERIES ( 0, 24, 1 ),
+        VAR _t = [Value] / 24
+        VAR _x = (1-_t)^2 * 66 + 2*(1-_t)*_t * 200 + _t^2 * 334
+        VAR _y = (1-_t)^2 * 400 + 2*(1-_t)*_t * 448 + _t^2 * 400
+        VAR _c = SWITCH ( MOD ( MIN ( [Value], 24 - [Value] ), 3 ),
+                    0, "rgb(255,236,170)", 1, "rgb(255,138,128)", "rgb(144,202,249)" )
+        RETURN "<circle cx='" & FORMAT ( _x, "0.0", "en-US" ) & "' cy='" & FORMAT ( _y, "0.0", "en-US" ) & "' r='3' fill='" & _c & "'/>",
+        "" )
+VAR _StarFill = IF ( _AllLit, "rgb(232,193,112)", "rgb(96,108,128)" )
+VAR _StarGlow =
+    IF (
+        _AllLit,
+        "<circle cx='200' cy='46' r='32' fill='rgb(232,193,112)' opacity='0.15'/>"
+            & "<circle cx='200' cy='46' r='22' fill='rgb(232,193,112)' opacity='0.25'/>"
+    )
+VAR _Star =
+    _StarGlow
+        & "<polygon points='200,24 205.3,38.7 220.9,39.2 208.6,48.8 212.9,63.8 "
+        & "200,55 187.1,63.8 191.4,48.8 179.1,39.2 194.7,38.7' fill='" & _StarFill
+        & "' stroke='rgb(255,245,200)' stroke-width='1.5' stroke-linejoin='round'/>"
+VAR _Ornaments =
+    CONCATENATEX (
+        'Ornament',
+        VAR _d       = 'Ornament'[Ornament Day]
+        VAR _x       = 'Ornament'[Ornament X]
+        VAR _y       = 'Ornament'[Ornament Y]
+        VAR _Colour  = 'Ornament'[Ornament Colour]
+        VAR _IsLit   = _d <= _Day
+        VAR _IsToday = _d = _Day
+        VAR _Fill    = IF ( _IsLit, _Colour, "rgb(74,85,104)" )
+        VAR _Text    = IF ( _IsLit, "white", "rgb(160,172,188)" )
+        VAR _Glow =
+            IF (
+                _IsLit,
+                "<circle cx='" & _x & "' cy='" & _y & "' r='19' fill='" & _Colour & "' opacity='0.3'/>"
+            )
+        VAR _Cap =
+            "<rect x='" & _x - 4 & "' y='" & _y - 17
+                & "' width='8' height='5' rx='1' fill='rgb(232,193,112)'/>"
+        VAR _Ball =
+            "<circle cx='" & _x & "' cy='" & _y & "' r='13' fill='" & _Fill & "'/>"
+                & "<circle cx='" & _x & "' cy='" & _y & "' r='13' fill='url(#shine)'/>"
+        VAR _Number =
+            "<text x='" & _x & "' y='" & _y + 4
+                & "' text-anchor='middle' font-family='Segoe UI,Arial' font-size='12' "
+                & "font-weight='700' fill='" & _Text
+                & "' stroke='rgba(0,0,0,0.35)' stroke-width='2.5' paint-order='stroke'>"
+                & _d & "</text>"
+        VAR _Ring =
+            IF (
+                _IsToday,
+                "<circle cx='" & _x & "' cy='" & _y
+                    & "' r='17' fill='none' stroke='white' stroke-width='2'>"
+                    & "<animate attributeName='r' values='16;22;16' dur='1.6s' repeatCount='indefinite'/>"
+                    & "<animate attributeName='opacity' values='1;0.15;1' dur='1.6s' repeatCount='indefinite'/>"
+                    & "</circle>"
+            )
+        RETURN
+            _Glow & _Cap & _Ball & _Number & _Ring,
+        "",
+        'Ornament'[Ornament Day], ASC
+    )
+VAR _CaptionText =
+    SWITCH (
+        TRUE (),
+        _AllLit,   "Merry Christmas!",
+        _Day = 0,  "The countdown starts on 1 December",
+        _Day & " of 25 ornaments lit"
+    )
+VAR _Caption =
+    "<text x='200' y='490' text-anchor='middle' font-family='Segoe UI,Arial' "
+        & "font-size='14' font-weight='600' fill='rgb(26,48,88)'>" & _CaptionText & "</text>"
+VAR _Svg =
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 500' preserveAspectRatio='xMidYMax meet'>"
+        & _Defs & _Sky & _Snow & _Sparkles & _Ground & _Trunk & _Tree
+        & _Lights & _Star & _Ornaments & _Caption
+    & "</svg>"
+RETURN
+    "data:image/svg+xml;utf8," & SUBSTITUTE ( _Svg, "#", "%23" )
